@@ -33,3 +33,9 @@ The `locations` table mirrors OwnTracks field names (`tst`, `tid`, `acc`, `alt`,
 ### Auth
 
 `_check_basic_auth` uses `hmac.compare_digest` and returns False whenever the configured password is missing — there is intentionally no "no password = open" mode. Two separate realms (`owntracks`, `timeline`) so phone credentials and viewer credentials never overlap.
+
+### Installable app (PWA)
+
+`GET /manifest.json` and `GET /sw.js` (from `app/static/`) and `/static/icons/*` are deliberately **unauthenticated**, because Chrome fetches the manifest and service worker without credentials, and a 401 makes the app uninstallable. They contain nothing sensitive. Installing needs HTTPS.
+
+The service worker caches map tiles (cache-first, CORS re-fetch; same approach as `campgrounds/static/sw.js`) and **never intercepts navigations or `/api/*`**. Behind Basic auth, a 401 returned through a service-worker fetch doesn't reliably bring up the login prompt, so an installed app could get stuck on the raw 401 JSON. That's also why there's no offline page.

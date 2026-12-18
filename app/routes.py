@@ -5,7 +5,15 @@ import math
 import time
 from datetime import datetime, timezone
 
-from flask import Blueprint, Response, current_app, jsonify, render_template, request
+from flask import (
+    Blueprint,
+    Response,
+    current_app,
+    jsonify,
+    render_template,
+    request,
+    send_from_directory,
+)
 
 from .db import get_db
 
@@ -370,6 +378,33 @@ def map_page() -> Response:
     if (deny := _require_viewer()) is not None:
         return deny
     return render_template("map.html")
+
+
+@bp.get("/manifest.json")
+def web_manifest() -> Response:
+    """PWA manifest. Unauthenticated on purpose: Chrome fetches the manifest
+    without credentials, so a 401 here would quietly make the app
+    uninstallable. It holds only the name, colours and icon paths."""
+    resp = send_from_directory(
+        current_app.static_folder, "manifest.json",
+        mimetype="application/manifest+json",
+    )
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@bp.get("/sw.js")
+def service_worker() -> Response:
+    """Service worker, served from the site root. A worker can only control
+    pages inside the directory its script lives in, so /static/sw.js would
+    only cover /static/. Unauthenticated, as the browser fetches it without
+    credentials. no-cache so the browser checks for a new version on every
+    load."""
+    resp = send_from_directory(
+        current_app.static_folder, "sw.js", mimetype="application/javascript"
+    )
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @bp.get("/healthz")
